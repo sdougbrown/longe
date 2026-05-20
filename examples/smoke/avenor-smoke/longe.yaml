@@ -1,0 +1,6 @@
+driver: avenor
+prompt: ./prompt.json
+working_dir:
+  - seed: ./seed/
+evaluator: none
+notes: "Avenor smoke fixture — used to verify the plumbing."
