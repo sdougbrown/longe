@@ -18,8 +18,10 @@ class RunResult:
     duration: float
     artefacts: dict[Path, bytes] = field(default_factory=dict)
     cost_usd: float | None = None
-    prompt_tokens: int | None = None
-    completion_tokens: int | None = None
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+    total_tokens: int | None = None
+    cached_read_tokens: int | None = None
     sampling: dict[str, Any] | None = None
     driver_specific: dict[str, Any] = field(default_factory=dict)
 

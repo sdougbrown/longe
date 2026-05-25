@@ -81,10 +81,13 @@ class AvenorDriver:
             if f.is_file():
                 artefacts[rel] = f.read_bytes()
 
-        # Best-effort token/cost extraction — Avenor doesn't surface these yet (see pre-flight).
-        cost_usd: float | None = None
-        prompt_tokens: int | None = None
-        completion_tokens: int | None = None
+        # Token extraction. Avenor #12 emits session.end with a nested `usage` object
+        # carrying snake_case token counts; cost_usd is longe's job to compute from
+        # these (per-model pricing not Avenor's concern).
+        input_tokens: int | None = None
+        output_tokens: int | None = None
+        total_tokens: int | None = None
+        cached_read_tokens: int | None = None
         sampling: dict[str, Any] | None = None
 
         if event_path.exists():
@@ -93,18 +96,20 @@ class AvenorDriver:
                     ev = json.loads(line)
                 except json.JSONDecodeError:
                     continue
-                fields = ev.get("fields", {})
-                # Heuristic: if Avenor ever adds these fields they'll land here
-                if "cost_usd" in fields:
-                    cost_usd = float(fields["cost_usd"])
-                if "prompt_tokens" in fields:
-                    prompt_tokens = int(fields["prompt_tokens"])
-                if "completion_tokens" in fields:
-                    completion_tokens = int(fields["completion_tokens"])
-                if "model" in fields:
+                if ev.get("event") == "session.end":
+                    usage = ev.get("usage") or {}
+                    if "input_tokens" in usage:
+                        input_tokens = int(usage["input_tokens"])
+                    if "output_tokens" in usage:
+                        output_tokens = int(usage["output_tokens"])
+                    if "total_tokens" in usage:
+                        total_tokens = int(usage["total_tokens"])
+                    if "cached_read_tokens" in usage:
+                        cached_read_tokens = int(usage["cached_read_tokens"])
+                if "model" in ev:
                     if sampling is None:
                         sampling = {}
-                    sampling["model"] = fields["model"]
+                    sampling["model"] = ev["model"]
 
         return RunResult(
             stdout=stdout,
@@ -112,9 +117,11 @@ class AvenorDriver:
             exit_code=exit_code,
             duration=duration,
             artefacts=artefacts,
-            cost_usd=cost_usd,
-            prompt_tokens=prompt_tokens,
-            completion_tokens=completion_tokens,
+            cost_usd=None,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            total_tokens=total_tokens,
+            cached_read_tokens=cached_read_tokens,
             sampling=sampling,
             driver_specific={"cmd": cmd, "run_id": run_id},
         )
