@@ -33,11 +33,6 @@ class FilesystemRecorder:
         path = run_dir / "events.ndjson"
         with path.open("a") as f:
             f.write(json.dumps({"event": event.event, **event.payload}) + "\n")
-        # Also write artefacts when payload carries them
-        if event.event == "artefact":
-            rel = event.payload.get("path", "")
-            data = event.payload.get("data", b"")
-            (run_dir / rel).write_bytes(data)
 
 
 class SQLiteRecorder:

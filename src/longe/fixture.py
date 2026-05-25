@@ -11,21 +11,6 @@ import yaml
 from pydantic import BaseModel, Field, field_validator
 
 
-class ScoreFieldDef(BaseModel):
-    """One field inside a score schema."""
-
-    type: str  # count, score, bool, duration
-    range: list[float] | None = None
-    target: dict[str, Any] | None = None
-
-
-class ScoreSchema(BaseModel):
-    """Score schema definition, possibly extending a built-in."""
-
-    extends: str | None = None
-    fields: dict[str, ScoreFieldDef] = Field(default_factory=dict)
-
-
 class Fixture(BaseModel):
     """ Parsed longe.yaml + resolved paths. """
 

@@ -3,10 +3,8 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import shutil
 import tempfile
-import time
 from pathlib import Path
 from typing import Any
 
@@ -26,24 +24,6 @@ def _sha256_tree(dir_path: Path) -> str:
         if p.is_file():
             h.update(p.read_bytes())
     return h.hexdigest()
-
-
-def _copy_artefacts(src: Path, dst: Path, recorder: Recorder | None, run_id: str) -> None:
-    dst.mkdir(parents=True, exist_ok=True)
-    for p in sorted(src.rglob("*")):
-        if p.is_file():
-            rel = p.relative_to(src)
-            dest = dst / rel
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(p, dest)
-            if recorder:
-                recorder.record(
-                    RunEvent(
-                        event="artefact",
-                        run_id=run_id,
-                        payload={"path": str(rel), "data": p.read_bytes().decode("utf-8", errors="replace")},
-                    )
-                )
 
 
 def _emit_start(
@@ -139,7 +119,7 @@ class Runner:
             # Snapshot before
             before = {p.relative_to(work_dir): p.stat().st_mtime for p in work_dir.rglob("*") if p.is_file()}
 
-            result = driver.run(fixture, prompt_path)
+            result = driver.run(fixture, prompt_path, work_dir)
 
             # Snapshot after
             artefacts: dict[Path, bytes] = {}
@@ -161,7 +141,9 @@ class Runner:
                 driver_specific=result.driver_specific,
             )
 
-            # Write artefacts into run dir
+            # Write artefacts into run dir. The recorder only sees the event; the
+            # bytes are written here once. FilesystemRecorder appends to events.ndjson;
+            # SQLiteRecorder ignores artefact events.
             run_dir = runs_dir / run_id
             for rel, data in artefacts.items():
                 dest = run_dir / rel
@@ -171,7 +153,7 @@ class Runner:
                     RunEvent(
                         event="artefact",
                         run_id=run_id,
-                        payload={"path": str(rel), "data": data.decode("utf-8", errors="replace")},
+                        payload={"path": str(rel), "size": len(data)},
                     )
                 )
 

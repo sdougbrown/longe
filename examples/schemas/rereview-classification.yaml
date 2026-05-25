@@ -1,0 +1,6 @@
+name: rereview-classification
+fields:
+  classifications:    { type: classification_set, classes: [accepted, deferred, disputed, already_fixed] }
+  accuracy:           { type: score, range: [0, 1], target: { gte: 0.8 } }
+  disagreement_count: { type: count }
+  cost_usd:           { type: score, range: [0, 10], target: { lte: 0.10 } }

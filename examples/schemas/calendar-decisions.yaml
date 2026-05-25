@@ -1,0 +1,7 @@
+name: calendar-decisions
+fields:
+  moves_proposed:         { type: count }
+  conflict_decisions:     { type: classification_set, classes: [resolved, deferred, wrong] }
+  schedule_quality_delta: { type: score, range: [-50, 50] }
+  respects_focus_blocks:  { type: bool, target: { eq: true } }
+  cost_usd:               { type: score, range: [0, 5], target: { lte: 0.20 } }

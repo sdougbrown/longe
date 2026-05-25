@@ -64,7 +64,19 @@ def score(run_id: str = typer.Argument(..., help="Run ID to score manually")) ->
     if row is None:
         typer.echo(f"Run {run_id} not found.", err=True)
         raise typer.Exit(1)
-    scores = open_editor_for_scoring(run_id, None)
+    schema_path: Path | None = None
+    fixture_path = Path(row["fixture_path"])
+    if fixture_path.exists():
+        f = load_fixture(fixture_path)
+        if f.score_schema:
+            # Schema refs may be either "<namespace>/<name>" (resolved via the
+            # schemas registry) or a path relative to the fixture dir.
+            schema_path = resolve(f.score_schema, kind="schemas")
+            if not schema_path.exists():
+                rel = (fixture_path / f.score_schema).resolve()
+                if rel.exists():
+                    schema_path = rel
+    scores = open_editor_for_scoring(run_id, schema_path)
     if scores is not None:
         Store().finish_run(
             run_id=run_id,
@@ -82,32 +94,42 @@ def score(run_id: str = typer.Argument(..., help="Run ID to score manually")) ->
         typer.echo("No scores saved.")
 
 
-registry_app = typer.Typer(help="Manage fixture registries")
+registry_app = typer.Typer(help="Manage fixture + schema registries")
 
 
 @registry_app.command("add")
 def registry_add(
+    kind: str = typer.Argument(..., help="fixtures or schemas"),
     namespace: str = typer.Argument(...),
     path: str = typer.Argument(...),
 ) -> None:
-    add_registry(namespace, path)
-    typer.echo(f"Added registry {namespace} -> {path}")
+    add_registry(kind, namespace, path)  # type: ignore[arg-type]
+    typer.echo(f"Added {kind} registry {namespace} -> {path}")
 
 
 @registry_app.command("remove")
-def registry_remove(namespace: str = typer.Argument(...)) -> None:
-    remove_registry(namespace)
-    typer.echo(f"Removed registry {namespace}")
+def registry_remove(
+    kind: str = typer.Argument(..., help="fixtures or schemas"),
+    namespace: str = typer.Argument(...),
+) -> None:
+    remove_registry(kind, namespace)  # type: ignore[arg-type]
+    typer.echo(f"Removed {kind} registry {namespace}")
 
 
 @registry_app.command("list")
-def registry_list() -> None:
-    regs = list_registries()
-    if not regs:
+def registry_list(
+    kind: str | None = typer.Argument(None, help="fixtures or schemas; omit for both"),
+) -> None:
+    regs = list_registries(kind)  # type: ignore[arg-type]
+    if not any(regs.values()):
         typer.echo("No registries configured.")
         return
-    for ns, p in regs.items():
-        typer.echo(f"{ns}: {p}")
+    for k, table in regs.items():
+        if not table:
+            continue
+        typer.echo(f"[{k}]")
+        for ns, p in table.items():
+            typer.echo(f"  {ns}: {p}")
 
 
 app.add_typer(registry_app, name="registry")

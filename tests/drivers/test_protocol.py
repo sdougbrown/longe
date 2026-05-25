@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from longe.drivers.fake import FakeDriver
+from tests.drivers.fake import FakeDriver
 from longe.fixture import load_fixture
 
 

@@ -1,14 +1,18 @@
 """FakeDriver — canned RunResult for protocol meta-tests."""
 from __future__ import annotations
 
-from longe.drivers.base import Driver, RunResult
+from pathlib import Path
+
+from longe.drivers.base import RunResult
 
 
 class FakeDriver:
+    """A driver that returns a canned RunResult without invoking any external tool."""
+
     name: str = "fake"
     desired_exit_code: int = 0
 
-    def run(self, fixture, prompt) -> RunResult:  # noqa: ARG001
+    def run(self, fixture, prompt, work_dir: Path) -> RunResult:  # noqa: ARG001
         return RunResult(
             stdout="fake stdout",
             stderr="",

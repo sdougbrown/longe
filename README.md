@@ -5,7 +5,7 @@ A fixture-driven tool for iterating LLM prompts against reproducible inputs.
 ## Quick start
 
 ```bash
-uv run longe run examples/smoke/avenor-smoke
+uv run longe run examples/fixtures/avenor-smoke
 ```
 
 ## CLI
