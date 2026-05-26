@@ -6,6 +6,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 from typing import Any
 
@@ -47,7 +48,7 @@ class AvenorDriver:
 
         env = os.environ.copy()
         env["OPENAI_API_KEY"] = os.environ.get("OPENAI_API_KEY", "")
-        start = os.times()[0] if hasattr(os, "times") else None
+        start = time.monotonic()
         proc = subprocess.run(
             cmd,
             capture_output=True,
@@ -56,8 +57,7 @@ class AvenorDriver:
             env=env,
             timeout=fixture.timeout,
         )
-        end = os.times()[0] if hasattr(os, "times") else start
-        duration = (end - start) if (start and end) else 0.0
+        duration = time.monotonic() - start
 
         stdout = proc.stdout
         stderr = proc.stderr

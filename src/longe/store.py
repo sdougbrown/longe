@@ -38,6 +38,7 @@ class Store:
         self.db_path = db_path or Path.home() / ".longe" / "index.db"
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._conn = sqlite3.connect(str(self.db_path))
+        self._conn.row_factory = sqlite3.Row
         self._conn.executescript(SCHEMA)
         self._conn.commit()
 

@@ -149,6 +149,9 @@ class Runner:
             # bytes are written here once. FilesystemRecorder appends to events.ndjson;
             # SQLiteRecorder ignores artefact events.
             run_dir = runs_dir / run_id
+            run_dir.mkdir(parents=True, exist_ok=True)
+            (run_dir / "stdout.log").write_text(result.stdout or "")
+            (run_dir / "stderr.log").write_text(result.stderr or "")
             for rel, data in artefacts.items():
                 dest = run_dir / rel
                 dest.parent.mkdir(parents=True, exist_ok=True)
