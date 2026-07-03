@@ -6,7 +6,7 @@ from pathlib import Path
 
 import typer
 
-from longe.drivers.avenor import AvenorDriver
+from longe.drivers.discovery import available_drivers, resolve_driver
 from longe.fixture import load_fixture
 from longe.registry import add_registry, list_registries, remove_registry, resolve
 from longe.runner import Runner
@@ -27,13 +27,46 @@ def run(
     f = load_fixture(fixture_path)
     if prompt:
         f.prompt = Path(prompt).resolve()
-    drv = AvenorDriver() if (driver == "auto" or driver == "avenor") else None
-    if drv is None:
-        typer.echo(f"Driver '{driver}' not available", err=True)
-        raise typer.Exit(1)
+    driver_name = f.driver if driver == "auto" else driver
+    try:
+        drv = resolve_driver(driver_name)
+    except LookupError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(1) from None
     r = Runner()
     result = r.run(f, drv, f.prompt, no_cache=no_cache)
     typer.echo(f"Run finished: exit={result.exit_code}, duration={result.duration:.2f}s")
+
+
+@app.command()
+def diff(
+    baseline: str = typer.Argument(..., help="Baseline run ID"),
+    candidate: str = typer.Argument(..., help="Candidate run ID"),
+) -> None:
+    """Compare two runs: stats, and a findings diff when both have review.json."""
+    from longe.diff import load_snapshot, render_diff
+
+    store = Store()
+    snaps = []
+    for run_id in (baseline, candidate):
+        row = store.get_run(run_id)
+        if row is None:
+            typer.echo(f"Run {run_id} not found.", err=True)
+            raise typer.Exit(1)
+        snaps.append(load_snapshot(run_id, row))
+    typer.echo(render_diff(snaps[0], snaps[1]))
+
+
+drivers_app = typer.Typer(help="Inspect available drivers")
+
+
+@drivers_app.command("list")
+def drivers_list() -> None:
+    for name, origin in sorted(available_drivers().items()):
+        typer.echo(f"{name}: {origin}")
+
+
+app.add_typer(drivers_app, name="drivers")
 
 
 @app.command()

@@ -18,6 +18,11 @@ def _sha256_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def _prompt_sha(path: Path) -> str:
+    """Hash a prompt file, or a prompt directory of override files (tree hash)."""
+    return _sha256_tree(path) if path.is_dir() else _sha256_file(path)
+
+
 def _sha256_tree(dir_path: Path) -> str:
     h = hashlib.sha256()
     for p in sorted(dir_path.rglob("*")):
@@ -92,10 +97,10 @@ class Runner:
         no_cache: bool = False,
     ) -> RunResult:
         prompt_path = Path(prompt).resolve()
-        prompt_sha = _sha256_file(prompt_path)
+        prompt_sha = _prompt_sha(prompt_path)
         seed_dir = fixture.seed_dir
         seed_sha = _sha256_tree(seed_dir) if seed_dir and seed_dir.exists() else ""
-        cfg_hash = config_hash(fixture.path, prompt_path.read_bytes(), driver.name, seed_sha.encode() if seed_sha else b"")
+        cfg_hash = config_hash(fixture.path, prompt_sha.encode(), driver.name, seed_sha.encode() if seed_sha else b"")
         run_id = make_run_id(cfg_hash)
 
         # Check cache
@@ -123,13 +128,16 @@ class Runner:
 
             result = driver.run(fixture, prompt_path, work_dir)
 
-            # Snapshot after
+            # Snapshot after. Driver-returned artefacts are kept and win on
+            # collision — drivers that run outside work_dir (e.g. prism in a
+            # cached worktree) have no other channel for their outputs.
             artefacts: dict[Path, bytes] = {}
             for p in work_dir.rglob("*"):
                 if p.is_file():
                     rel = p.relative_to(work_dir)
                     if rel not in before or p.stat().st_mtime != before[rel]:
                         artefacts[rel] = p.read_bytes()
+            artefacts.update(result.artefacts)
             result = RunResult(
                 stdout=result.stdout,
                 stderr=result.stderr,
