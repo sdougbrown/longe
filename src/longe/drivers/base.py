@@ -40,7 +40,7 @@ def _utc_now() -> datetime:
 
 def make_run_id(config_hash: str) -> str:
     """Unique run-id: ISO8601 + short config-hash."""
-    ts = _utc_now().strftime("%Y-%m-%dT%H-%M-%S")
+    ts = _utc_now().strftime("%Y-%m-%dT%H-%M-%S.%f")[:-3]
     return f"{ts}_{config_hash[:8]}"
 
 
