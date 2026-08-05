@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from longe.drivers.base import Driver, RunResult, config_hash, make_run_id
+from longe.eval.gist import JudgeError
 from longe.fixture import Fixture
 from longe.recorder import CompositeRecorder, FilesystemRecorder, Recorder, RunEvent, SQLiteRecorder
 from longe.store import Store
@@ -189,7 +190,14 @@ class Runner:
             self._write_cache(cache_key_dir, result, meta)
 
             # Evaluate
-            scores = self._evaluate(fixture, result)
+            try:
+                scores = self._evaluate(fixture, result, run_dir)
+            except JudgeError:
+                # No `longe rescore` yet (Stage 2), so a failed judge must not
+                # poison the cache: drop it so the next run re-invokes driver + judge.
+                shutil.rmtree(cache_key_dir, ignore_errors=True)
+                _emit_finish(recorder, run_id, result, None, status="judge_failed")
+                raise
             status = "done" if result.exit_code == 0 else "failed"
             _emit_finish(recorder, run_id, result, scores, status)
 
@@ -237,11 +245,18 @@ class Runner:
         }
         (cache_dir / "result.json").write_text(json.dumps(data, indent=2))
 
-    def _evaluate(self, fixture: Fixture, result: RunResult) -> dict[str, Any] | None:
-        from longe.eval.none_ import evaluate as none_eval
+    def _evaluate(
+        self, fixture: Fixture, result: RunResult, run_dir: Path
+    ) -> dict[str, Any] | None:
         from longe.eval.manual import evaluate as manual_eval
+        from longe.eval.none_ import evaluate as none_eval
+
         if fixture.evaluator == "none":
             return none_eval(fixture, result)
         if fixture.evaluator == "manual":
             return manual_eval(fixture, result)
+        if fixture.evaluator == "gist":
+            from longe.eval.gist import evaluate as gist_eval
+
+            return gist_eval(fixture, result, run_dir=run_dir)
         return None

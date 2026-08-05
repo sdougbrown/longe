@@ -1,4 +1,5 @@
 name: code-review
+judge_prompt: judges/code-review.md
 fields:
   issues_spotted:        { type: count, target: { gte: "expected" } }
   false_positives:       { type: count, target: { lte: 1 } }

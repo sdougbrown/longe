@@ -1,15 +1,16 @@
 """CLI entry point."""
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 import typer
 
 from longe.drivers.discovery import available_drivers, resolve_driver
+from longe.eval.gist import JudgeError
 from longe.fixture import load_fixture
 from longe.registry import add_registry, list_registries, remove_registry, resolve
 from longe.runner import Runner
+from longe.schema import resolve_schema_path
 from longe.store import Store
 
 app = typer.Typer(name="longe", help="Prompt iteration harness")
@@ -34,7 +35,11 @@ def run(
         typer.echo(str(exc), err=True)
         raise typer.Exit(1) from None
     r = Runner()
-    result = r.run(f, drv, f.prompt, no_cache=no_cache)
+    try:
+        result = r.run(f, drv, f.prompt, no_cache=no_cache)
+    except JudgeError as exc:
+        typer.echo(f"Judge failed: {exc}", err=True)
+        raise typer.Exit(1) from None
     typer.echo(f"Run finished: exit={result.exit_code}, duration={result.duration:.2f}s")
 
 
@@ -102,13 +107,7 @@ def score(run_id: str = typer.Argument(..., help="Run ID to score manually")) ->
     if fixture_path.exists():
         f = load_fixture(fixture_path)
         if f.score_schema:
-            # Schema refs may be either "<namespace>/<name>" (resolved via the
-            # schemas registry) or a path relative to the fixture dir.
-            schema_path = resolve(f.score_schema, kind="schemas")
-            if not schema_path.exists():
-                rel = (fixture_path / f.score_schema).resolve()
-                if rel.exists():
-                    schema_path = rel
+            schema_path = resolve_schema_path(f.score_schema, fixture_path)
     scores = open_editor_for_scoring(run_id, schema_path)
     if scores is not None:
         Store().finish_run(

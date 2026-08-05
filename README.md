@@ -35,8 +35,10 @@ longe registry add <kind> <namespace> <path>   # kind ∈ {fixtures, schemas}
 or a path. The registry lives at `~/.longe/registry.yaml`; the run index lives at `~/.longe/index.db`;
 the output cache lives at `~/.longe/cache/runs/<config_hash>/<trial_idx>/`.
 
-Stage 2 adds `longe rescore`, `longe drivers list`, and automated `strict-json` / `umpire`
-evaluators. Stage 3 adds `whip` / `diff` / `halt`. Stage 4 adds `gist` (LLM-as-judge) + `report`.
+Stage 2 adds `longe rescore` and automated `strict-json` / `umpire`
+evaluators. Stage 3 adds `whip` / `halt`. A Stage 4 slice is available now:
+`gist` can score a run through a local OpenAI-compatible judge; reporting and
+additional judge backends remain deferred.
 
 ## Stage status
 
@@ -46,7 +48,36 @@ evaluators. Stage 3 adds `whip` / `diff` / `halt`. Stage 4 adds `gist` (LLM-as-j
 | 1 — Skeleton | Smoke green | `longe run smoke/avenor-smoke` produces `exit=0`, ~6.5s, populated `input_tokens` / `output_tokens` / `total_tokens` from the Avenor event stream. First real fixture (umpire-bot verify prompt) pending — see [`agents/umpire-bot-longe-fixtures.md`](../_notes/plans/agents/umpire-bot-longe-fixtures.md). |
 | 2 — Plugin discovery + automated scoring | Not started | Driver entry-point loader, `strict-json` + `umpire` evaluators, `rescore`, `cost_usd` pricing table, cache-failed-run guard. |
 | 3 — Variance + comparison UX | Not started | `whip`, `diff`, `halt`. |
-| 4 — Judge + reporting | Not started | `gist` evaluator, `report`. |
+| 4 — Judge + reporting | Partial | Local OpenAI-compatible `gist` evaluator is available; other judge backends and `report` remain. |
+
+## Local `gist` scoring
+
+A fixture can ask one local judge call to fill every field in its score schema:
+
+```yaml
+evaluator: gist
+score_schema: ./schemas/code-comments.yaml
+judge:
+  backend: local
+  base_url: http://localhost:4000/v1
+  model: nemotron-ultra
+  timeout: 300
+  max_tokens: 8192
+```
+
+The score schema must declare a judge prompt relative to the schema file:
+
+```yaml
+judge_prompt: judges/code-comments.md
+fields:
+  valid_findings:  { type: count }
+  estimated_recall: { type: score, range: [0, 1] }
+```
+
+`gist` sends the schema-owned rubric, expected fixture material, driver output,
+and UTF-8 artefacts in one request. It validates field names, primitive types,
+and ranges, retries malformed output once, and records both attempts in
+`runs/<run-id>/judge.json`. Only `backend: local` is currently supported.
 
 ## Architecture (one paragraph)
 
